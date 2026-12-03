@@ -1,24 +1,43 @@
-﻿Console.WriteLine("=== VGMS Product Price Calculator ===");
+﻿using Microsoft.Data.Sqlite;
 
-Console.Write("Enter product name: ");
-string name = Console.ReadLine() ?? "";
+string dbPath = "vgms.db";
+string connectionString = $"Data Source={dbPath}";
 
-Console.Write("Enter price: ");
-decimal price = decimal.Parse(Console.ReadLine() ?? "0");
+using var connection = new SqliteConnection(connectionString);
+connection.Open();
 
-Console.Write("Enter GST rate (e.g. 18): ");
-decimal gstRate = decimal.Parse(Console.ReadLine() ?? "0");
+// Create Products table if it doesn't exist
+string createTable = """
+    CREATE TABLE IF NOT EXISTS Products (
+        Id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        Name         TEXT NOT NULL,
+        SellingPrice REAL NOT NULL,
+        Stock        INTEGER DEFAULT 0
+    );
+    """;
 
-decimal gstAmount = (price * gstRate) / 100;
-decimal totalPrice = price + gstAmount;
+using var createCmd = connection.CreateCommand();
+createCmd.CommandText = createTable;
+createCmd.ExecuteNonQuery();
 
-Console.WriteLine("------------------------------");
-Console.WriteLine("Product  : " + name);
-Console.WriteLine("Price    : " + price);
-Console.WriteLine("GST      : " + gstAmount);
-Console.WriteLine("Total    : " + totalPrice);
+// Insert a test product
+using var insertCmd = connection.CreateCommand();
+insertCmd.CommandText = """
+    INSERT INTO Products (Name, SellingPrice, Stock)
+    VALUES (@name, @price, @stock);
+    """;
+insertCmd.Parameters.AddWithValue("@name", "Rice");
+insertCmd.Parameters.AddWithValue("@price", 99.50);
+insertCmd.Parameters.AddWithValue("@stock", 100);
+insertCmd.ExecuteNonQuery();
 
-if (totalPrice > 500m)
-    Console.WriteLine("High value item!");
-else
-    Console.WriteLine("Regular item.");
+// Read products back
+using var selectCmd = connection.CreateCommand();
+selectCmd.CommandText = "SELECT Id, Name, SellingPrice, Stock FROM Products;";
+using var reader = selectCmd.ExecuteReader();
+
+Console.WriteLine("=== Products in Database ===");
+while (reader.Read())
+{
+    Console.WriteLine($"Id: {reader["Id"]} | Name: {reader["Name"]} | Price: {reader["SellingPrice"]} | Stock: {reader["Stock"]}");
+}
